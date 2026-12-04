@@ -102,12 +102,12 @@ No `<repositories>` block is required since Maven Central is enabled by default:
   <dependency>
     <groupId>org.daviante.kromium</groupId>
     <artifactId>kromium-api</artifactId>
-    <version>1.0.0.150-b16</version>
+    <version>1.0.0.150-b21</version>
   </dependency>
   <dependency>
     <groupId>org.daviante.kromium</groupId>
     <artifactId>kromium-provider-jcef</artifactId>
-    <version>1.0.0.150-b16</version>
+    <version>1.0.0.150-b21</version>
   </dependency>
 </dependencies>
 ```

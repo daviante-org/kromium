@@ -1,6 +1,7 @@
 # Kromium
 
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
+[![Maven Central](https://img.shields.io/maven-central/v/org.daviante.kromium/kromium-api.svg?label=Maven%20Central)](https://central.sonatype.com/namespace/org.daviante)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.10-blue.svg)](https://kotlinlang.org)
 [![Compose Multiplatform](https://img.shields.io/badge/Compose-1.7.3-purple.svg)](https://www.jetbrains.com/lp/compose-multiplatform/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -67,12 +68,18 @@
 ### 1. Add Dependencies (`build.gradle.kts`)
 
 ```kotlin
+repositories {
+    mavenCentral()
+}
+
 dependencies {
-    implementation("org.daviante.kromium:kromium-api:0.1.0-SNAPSHOT")
-    implementation("org.daviante.kromium:kromium-provider-jcef:0.1.0-SNAPSHOT")
+    val kromiumVersion = "1.0.0.150-b21"
+
+    implementation("org.daviante.kromium:kromium-api:$kromiumVersion")
+    implementation("org.daviante.kromium:kromium-provider-jcef:$kromiumVersion")
     
     // Choose your UI toolkit:
-    implementation("org.daviante.kromium:kromium-compose:0.1.0-SNAPSHOT")
+    implementation("org.daviante.kromium:kromium-compose:$kromiumVersion")
     // or: kromium-swing, kromium-javafx, kromium-swt, kromium-awt
 }
 ```
