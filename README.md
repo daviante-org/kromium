@@ -124,7 +124,7 @@ Comprehensive guides and API reference manuals are located in [`docs/`](docs/):
 - [**Configuration Guide**](docs/api/configuration.md)
 
 ### Deployment & Publishing
-- [**Cloudflare R2 Maven Repository Guide**](docs/deployment/r2-maven-repository.md)
+- [**Maven Central Publishing Guide**](docs/deployment/maven-central.md)
 
 ---
 

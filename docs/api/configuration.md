@@ -140,4 +140,4 @@ You have explored the full developer API surface of Kromium:
 
 - [← Previous: Downloads, Security & Permissions](downloads-and-security.md)
 - [Home: Documentation Hub](../README.md)
-- [Next: Cloudflare R2 Maven Repository →](../deployment/r2-maven-repository.md)
+- [Next: Maven Central Publishing Guide →](../deployment/maven-central.md)

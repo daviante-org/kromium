@@ -1,15 +1,14 @@
-name: Deploy to Cloudflare R2
+name: Publish to Maven Central
+
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
       - '[0-9]+.*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish (e.g. 0.1.0, 1.0.0-RC1, or empty for automatic)'
+        description: 'Version to publish (e.g. 1.0.0.150-b21, or empty for tag-derived version)'
         required: false
         default: ''
       skip_tests:
@@ -19,15 +18,15 @@ on:
         default: false
 
 concurrency:
-  group: r2-deploy-${{ github.ref }}
+  group: maven-central-publish-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
-  publish-to-r2:
-    name: Build & Publish to Cloudflare R2
+  publish-to-maven-central:
+    name: Build, Sign & Publish to Maven Central
     runs-on: ubuntu-latest
 
     steps:
@@ -59,66 +58,55 @@ jobs:
         id: version_step
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           if [ -n "$INPUT_VERSION" ]; then
             PUB_VERSION="$INPUT_VERSION"
-          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            PUB_VERSION="${GITHUB_REF_NAME#v}"
-          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            PUB_VERSION="${GITHUB_REF_NAME}"
+          elif [[ "$REF" == refs/tags/v* ]]; then
+            PUB_VERSION="${REF_NAME#v}"
+          elif [[ "$REF" == refs/tags/* ]]; then
+            PUB_VERSION="${REF_NAME}"
           else
-            PUB_VERSION="0.1.0-SNAPSHOT"
+            echo "::error::Please provide a release version input when running manually on a branch."
+            exit 1
           fi
           echo "version=${PUB_VERSION}" >> "$GITHUB_OUTPUT"
           echo "Selected Publication Version: ${PUB_VERSION}"
 
-      - name: Build & Publish Artifacts to Local Staging
+      - name: Publish & Release to Maven Central (Sonatype Central Portal)
         env:
           PUB_VERSION: ${{ steps.version_step.outputs.version }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
         run: |
-          ./gradlew publish -Pversion="$PUB_VERSION" --no-daemon
-
-      - name: Synchronize Artifacts to Cloudflare R2
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: 'auto'
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID || 'd181dcbe77bbb1e89a5cb5f88063d194' }}
-          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME || 'artifacts' }}
-          R2_PREFIX: ${{ secrets.R2_PREFIX || '' }}
-        run: |
-          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "::error::Missing required Cloudflare R2 credentials (R2_ACCESS_KEY_ID or R2_SECRET_ACCESS_KEY secrets)."
+          if [ -z "$ORG_GRADLE_PROJECT_mavenCentralUsername" ] || [ -z "$ORG_GRADLE_PROJECT_mavenCentralPassword" ]; then
+            echo "::error::Missing Maven Central Portal credentials (MAVEN_CENTRAL_USERNAME / MAVEN_CENTRAL_PASSWORD)."
+            exit 1
+          fi
+          if [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKey" ] || [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ] || [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyPassword" ]; then
+            echo "::error::Missing GPG signing secrets (SIGNING_KEY / SIGNING_KEY_ID / SIGNING_PASSWORD)."
             exit 1
           fi
 
-          if [ -n "$R2_PREFIX" ]; then
-            TARGET_URI="s3://${R2_BUCKET_NAME}/${R2_PREFIX}"
-          else
-            TARGET_URI="s3://${R2_BUCKET_NAME}"
-          fi
-
-          ENDPOINT_URL="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          echo "Uploading Maven repository from build/repo to ${TARGET_URI} via ${ENDPOINT_URL}..."
-
-          aws s3 sync build/repo "$TARGET_URI" \
-            --endpoint-url "$ENDPOINT_URL" \
-            --no-progress
-
-          echo "Successfully synchronized Kromium artifacts to Cloudflare R2!"
+          ./gradlew publishToMavenCentral \
+            -Pversion="$PUB_VERSION" \
+            --no-configuration-cache \
+            --no-daemon
 
       - name: Publish Summary to Job
         env:
           VER: ${{ steps.version_step.outputs.version }}
         run: |
-          REPO_URL="https://repo.daviante.org/artifacts"
-
           cat <<EOF >> "$GITHUB_STEP_SUMMARY"
-          # 🚀 Kromium Artifacts Deployed to Cloudflare R2
+          # 🚀 Kromium Published to Maven Central
 
           **Published Version**: \`${VER}\`  
-          **Repository Base URL**: [${REPO_URL}](${REPO_URL})  
-          **Cloudflare R2 Bucket**: \`artifacts\`
+          **Maven Central Namespace**: \`org.daviante.kromium\`  
+          **Portal**: [central.sonatype.com/namespace/org.daviante](https://central.sonatype.com/namespace/org.daviante)
 
           ---
 
@@ -136,20 +124,16 @@ jobs:
 
           ### 🛠️ How to Consume in Gradle
 
-          #### 1. Add Repository
           \`\`\`kotlin
-          // settings.gradle.kts or build.gradle.kts
           repositories {
               mavenCentral()
-              maven("${REPO_URL}")
           }
-          \`\`\`
 
-          #### 2. Add Dependencies
-          \`\`\`kotlin
           dependencies {
-              implementation("org.daviante.kromium:kromium-javafx:${VER}")
-              // or kromium-swt, kromium-swing, kromium-compose
+              implementation("org.daviante.kromium:kromium-api:${VER}")
+              implementation("org.daviante.kromium:kromium-provider-jcef:${VER}")
+              implementation("org.daviante.kromium:kromium-compose:${VER}")
+              // or kromium-javafx, kromium-swt, kromium-swing, kromium-awt
           }
           \`\`\`
           EOF
@@ -168,7 +152,7 @@ jobs:
 
             Kromium is a modern, high-performance, developer-first Chromium browser engine for Kotlin and Java desktop applications, powered by native Off-Screen Rendering (OSR) and an extensible Service Provider Interface (SPI).
 
-            ### 📦 Published Artifacts (Cloudflare R2)
+            ### 📦 Published Artifacts (Maven Central)
             - `org.daviante.kromium:kromium-core:${{ steps.version_step.outputs.version }}`
             - `org.daviante.kromium:kromium-api:${{ steps.version_step.outputs.version }}`
             - `org.daviante.kromium:kromium-provider-jcef:${{ steps.version_step.outputs.version }}`
@@ -182,11 +166,11 @@ jobs:
             ```kotlin
             repositories {
                 mavenCentral()
-                maven("https://repo.daviante.org/artifacts")
             }
 
             dependencies {
                 implementation("org.daviante.kromium:kromium-api:${{ steps.version_step.outputs.version }}")
+                implementation("org.daviante.kromium:kromium-provider-jcef:${{ steps.version_step.outputs.version }}")
                 // Add your UI framework canvas:
                 // implementation("org.daviante.kromium:kromium-compose:${{ steps.version_step.outputs.version }}")
                 // implementation("org.daviante.kromium:kromium-javafx:${{ steps.version_step.outputs.version }}")

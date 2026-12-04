@@ -72,7 +72,7 @@ Welcome to the **Kromium** documentation portal. Kromium is a modern, high-perfo
 - [**Configuration Guide**](api/configuration.md): Engine master configuration (`KromiumConfig`), client session configuration (`KromiumClientConfig`), and CLI switches.
 
 ### 3. Deployment & Operations
-- [**Cloudflare R2 Maven Repository**](deployment/r2-maven-repository.md): Build automation, CI/CD artifact publishing, and consuming from R2.
+- [**Maven Central Publishing Guide**](deployment/maven-central.md): Build automation, GPG signing, Sonatype Central Portal publishing, and consuming from Maven Central.
 
 ---
 

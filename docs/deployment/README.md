@@ -10,12 +10,12 @@ This section covers repository deployment, CI/CD automation, and library distrib
 
 ## Guides in this Section
 
-### 1. [Cloudflare R2 Maven Repository Guide](r2-maven-repository.md)
+### 1. [Maven Central Publishing Guide](maven-central.md)
 Complete end-to-end documentation for Kromium's binary distribution pipeline:
-- **Cloudflare R2 Architecture:** S3-compatible, edge-cached, zero-egress artifact hosting at `https://repo.daviante.org/artifacts`.
-- **Publisher Workflow:** Gradle publication to local staging and automated synchronization via AWS CLI.
-- **GitHub Actions Automation:** Continuous deployment workflow secrets (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) and publish steps.
-- **Consumer Configuration:** How downstream Kotlin/Java applications configure Gradle (`settings.gradle.kts` / `build.gradle.kts`) and Apache Maven (`pom.xml`) to consume Kromium artifacts.
+- **Maven Central Architecture:** Standard, immutable, zero-configuration artifact hosting under the verified `org.daviante` namespace via Sonatype Central Portal.
+- **Publisher Workflow:** Gradle publication using `com.vanniktech.maven.publish` with automatic sources/javadoc JARs, POM metadata, and GPG signing.
+- **GitHub Actions Automation:** Automated publishing on version tags (`v*`) via `.github/workflows/publish-maven-central.yml`.
+- **Consumer Configuration:** How downstream Kotlin/Java applications consume Kromium directly from `mavenCentral()`.
 
 ---
 
