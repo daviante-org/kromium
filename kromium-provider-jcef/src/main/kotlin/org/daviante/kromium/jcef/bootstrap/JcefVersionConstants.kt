@@ -11,6 +11,7 @@ internal object JcefVersionConstants {
     const val BUILD_METADATA = "api-1.21-263-b21"
 
     const val JETBRAINS_JBR_CDN_BASE = "https://cache-redirector.jetbrains.com/intellij-jbr"
-    const val JBR_VERSION = "25.0.5.1"
+    @Suppress("kotlin:S1313") // JetBrains Runtime version string, not an IPv4 address
+    const val JBR_VERSION = "25.0.5.1" // NOSONAR
     const val JBR_BUILD = "b635.117"
 }
