@@ -45,23 +45,48 @@ class JcefEngineDownloader(
      * Resolves the download URL for the JCEF engine bundle matching the current platform.
      *
      * @throws KromiumException.NoBundleAvailable if no compatible bundle is found
+     * @throws KromiumException.DownloadFailed if resolving a remote release fails
      */
     suspend fun resolvePackageUrl(
         config: KromiumEngineDownloadConfig,
         platform: KromiumPlatformInfo = KromiumPlatformProvider.instance.current()
     ): ResolvedPackage {
-        val source = config.source
-        if (source is KromiumEngineDownloadSource.Manual) {
-            throw KromiumException.NoBundleAvailable("Manual download source configured", null)
-        } else if (source is KromiumEngineDownloadSource.DirectUrl) {
-            val resolvedUrl = source.bundleResolver.resolveUrl(platform)
-                ?: throw KromiumException.NoBundleAvailable("Direct URL resolver returned null for platform", null)
-            val resolvedChecksum = source.checksumResolver?.resolveUrl(platform)
-            KromiumLogger.d(TAG, "Using direct bundle URL from configuration: $resolvedUrl")
-            return ResolvedPackage(resolvedUrl, resolvedChecksum)
+        return when (val source = config.source) {
+            is KromiumEngineDownloadSource.Default -> resolvePinnedJetBrainsCdn(platform)
+            is KromiumEngineDownloadSource.Manual -> {
+                throw KromiumException.NoBundleAvailable("Manual download source configured", null)
+            }
+            is KromiumEngineDownloadSource.DirectUrl -> {
+                val resolvedUrl = source.bundleResolver.resolveUrl(platform)
+                    ?: throw KromiumException.NoBundleAvailable("Direct URL resolver returned null for platform", null)
+                val resolvedChecksum = source.checksumResolver?.resolveUrl(platform)
+                KromiumLogger.d(TAG, "Using direct bundle URL from configuration: $resolvedUrl")
+                ResolvedPackage(resolvedUrl, resolvedChecksum)
+            }
+            is KromiumEngineDownloadSource.GitHubRelease -> resolveFromGitHubRelease(source, platform)
         }
+    }
 
-        val github = source as KromiumEngineDownloadSource.GitHubRelease
+    private fun resolvePinnedJetBrainsCdn(platform: KromiumPlatformInfo): ResolvedPackage {
+        val osSlug = when (platform.os) {
+            KromiumOperatingSystem.Windows -> "windows"
+            KromiumOperatingSystem.MacOS -> "osx"
+            KromiumOperatingSystem.Linux -> "linux"
+        }
+        val archSlug = when (platform.arch) {
+            KromiumArchitecture.X64 -> "x64"
+            KromiumArchitecture.Arm64 -> "aarch64"
+        }
+        val bundleUrl =
+            "${JcefVersionConstants.JETBRAINS_JBR_CDN_BASE}/jbr_jcef-${JcefVersionConstants.JBR_VERSION}-$osSlug-$archSlug-${JcefVersionConstants.JBR_BUILD}.tar.gz"
+        KromiumLogger.d(TAG, "Resolved pinned JetBrains CDN bundle URL: $bundleUrl")
+        return ResolvedPackage(bundleUrl, "$bundleUrl.checksum")
+    }
+
+    private suspend fun resolveFromGitHubRelease(
+        github: KromiumEngineDownloadSource.GitHubRelease,
+        platform: KromiumPlatformInfo
+    ): ResolvedPackage {
         val endpoint = if (github.releaseTag.isNullOrBlank()) {
             "${github.apiBaseUrl}/repos/${github.repoOwner}/${github.repoName}/releases/latest"
         } else {
@@ -72,12 +97,14 @@ class JcefEngineDownloader(
 
         val response = client.get(endpoint) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
+            header(HttpHeaders.UserAgent, USER_AGENT)
+            header("X-GitHub-Api-Version", GITHUB_API_VERSION)
         }
 
-        if (response.status.value == 403) {
+        if (response.status.value == 403 || response.status.value == 429) {
             throw KromiumException.DownloadFailed(
                 endpoint,
-                IllegalStateException("GitHub API rate limit exceeded. Try again later or specify a custom releaseTag/URL.")
+                IllegalStateException("GitHub API rate limit exceeded (HTTP ${response.status.value}). Try again later or use the default/DirectUrl source.")
             )
         } else if (!response.status.isSuccess()) {
             throw KromiumException.DownloadFailed(
@@ -88,17 +115,8 @@ class JcefEngineDownloader(
 
         val release: JcefGitHubRelease = response.body()
 
-        // 1. Scan release body markdown links for direct jcef package urls
-        val urlRegex = "(https?://|www.)[-a-zA-Z0-9+&@#/%?=~_|!:.;]*[-a-zA-Z0-9+&@#/%=~_|]".toRegex()
-        val allUrls = urlRegex.findAll(release.body).map { it.value }.toList()
-        
-        val bundleUrls = allUrls
-            .filterNot { it.isBlank() || it.endsWith(".checksum", ignoreCase = true) }
-            .filter { it.contains("jcef", ignoreCase = true) }
-
-        // Filter candidate list matching OS and Architecture
         val osKeywords = when (platform.os) {
-            KromiumOperatingSystem.Windows -> listOf("win", "windows")
+            KromiumOperatingSystem.Windows -> listOf("windows", "win")
             KromiumOperatingSystem.MacOS -> listOf("osx", "mac", "darwin")
             KromiumOperatingSystem.Linux -> listOf("linux")
         }
@@ -107,30 +125,28 @@ class JcefEngineDownloader(
             KromiumArchitecture.Arm64 -> listOf("aarch64", "arm64")
         }
 
-        val matchedUrls = bundleUrls.filter { url ->
-            osKeywords.any { kw -> url.contains(kw, ignoreCase = true) } &&
-                archKeywords.any { kw -> url.contains(kw, ignoreCase = true) }
+        // 1. Scan release body markdown links for direct jcef package URLs
+        val urlRegex = "https?://[-a-zA-Z0-9+&@#/%?=~_|!:.;]*[-a-zA-Z0-9+&@#/%=~_|]".toRegex()
+        val allUrls = urlRegex.findAll(release.body).map { it.value }.distinct().toList()
+
+        val matchedUrls = allUrls.filter { url ->
+            isCandidateJcefArtifact(url, osKeywords, archKeywords)
         }
 
         if (matchedUrls.isNotEmpty()) {
-            // Prefer non-sdk bundles and tar.gz
             val bestUrl = matchedUrls.sortedWith(
                 compareBy<String> { if (it.contains("sdk", ignoreCase = true)) 1 else 0 }
                     .thenBy { if (it.endsWith(".tar.gz", ignoreCase = true)) 0 else 1 }
             ).first()
             KromiumLogger.d(TAG, "Resolved package URL: $bestUrl")
-            
+
             val checksumUrl = allUrls.firstOrNull { it.equals("$bestUrl.checksum", ignoreCase = true) }
             return ResolvedPackage(bestUrl, checksumUrl)
         }
 
-        // 2. Fallback to assets
+        // 2. Fallback to release assets
         val matchedAssets = release.assets.filter { asset ->
-            val name = asset.name.lowercase()
-            name.contains("jcef") &&
-                osKeywords.any { kw -> name.contains(kw, ignoreCase = true) } &&
-                archKeywords.any { kw -> name.contains(kw, ignoreCase = true) } &&
-                !name.endsWith(".checksum")
+            isCandidateJcefArtifact(asset.name, osKeywords, archKeywords)
         }
 
         if (matchedAssets.isNotEmpty()) {
@@ -141,12 +157,30 @@ class JcefEngineDownloader(
 
             if (matchedAsset.downloadUrl.isNotBlank()) {
                 KromiumLogger.d(TAG, "Resolved package URL from assets: ${matchedAsset.downloadUrl}")
-                val checksumAsset = release.assets.firstOrNull { it.name.equals("${matchedAsset.name}.checksum", ignoreCase = true) }
+                val checksumAsset = release.assets.firstOrNull {
+                    it.name.equals("${matchedAsset.name}.checksum", ignoreCase = true)
+                }
                 return ResolvedPackage(matchedAsset.downloadUrl, checksumAsset?.downloadUrl)
             }
         }
 
         throw KromiumException.NoBundleAvailable("${platform.os} ${platform.arch}", github.releaseTag)
+    }
+
+    private fun isCandidateJcefArtifact(
+        urlOrName: String,
+        osKeywords: List<String>,
+        archKeywords: List<String>
+    ): Boolean {
+        if (urlOrName.isBlank()) return false
+        val lower = urlOrName.lowercase()
+        if (!lower.contains("jcef")) return false
+        if (!(lower.endsWith(".tar.gz") || lower.endsWith(".zip"))) return false
+        if (lower.endsWith(".checksum")) return false
+        if (lower.contains("_diz") || lower.contains("_pdb") || lower.contains("fastdebug") || lower.contains("musl")) {
+            return false
+        }
+        return osKeywords.any { lower.contains(it) } && archKeywords.any { lower.contains(it) }
     }
 
     /**
@@ -165,6 +199,7 @@ class JcefEngineDownloader(
         val downloadUrl = resolvedPackage.bundleUrl
         try {
             val response = client.prepareGet(downloadUrl) {
+                header(HttpHeaders.UserAgent, USER_AGENT)
                 onDownload { bytesSentTotal, contentLength ->
                     val fraction = if (contentLength != null && contentLength > 0) {
                         (bytesSentTotal.toFloat() / contentLength.toFloat()).coerceIn(0.0f, 1.0f)
@@ -214,7 +249,9 @@ class JcefEngineDownloader(
     private suspend fun verifyChecksum(checksumUrl: String, file: File) {
         KromiumLogger.d(TAG, "Fetching checksum from: $checksumUrl")
         val checksumContent = try {
-            client.get(checksumUrl).bodyAsText()
+            client.get(checksumUrl) {
+                header(HttpHeaders.UserAgent, USER_AGENT)
+            }.bodyAsText()
         } catch (e: Exception) {
             KromiumLogger.w(TAG, "Failed to download checksum file, skipping verification", e)
             return
@@ -270,6 +307,8 @@ class JcefEngineDownloader(
     }
 
     companion object {
+        private const val GITHUB_API_VERSION = "2022-11-28"
+        private const val USER_AGENT = "Kromium/${JcefVersionConstants.JCEF_VERSION} (https://github.com/daviante-org/kromium)"
 
         private val json = Json {
             ignoreUnknownKeys = true

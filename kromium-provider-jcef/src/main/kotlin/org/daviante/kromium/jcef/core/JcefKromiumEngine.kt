@@ -82,21 +82,22 @@ class JcefKromiumEngine internal constructor(
                 // 1. Download if not installed
                 if (!JcefEngineRegistry.isInstalled(installDir)) {
                     _state.value = KromiumState.Downloading(KromiumDownloadProgress.Initial)
-                    
+
                     val downloader = JcefEngineDownloader()
-                    val resolvedPackage = downloader.resolvePackageUrl(config.downloadConfig)
-                    val archiveFile = File.createTempFile("kromium-jcef-bundle", resolvedPackage.archiveExtension)
-                    
+                    var archiveFile: File? = null
                     try {
+                        val resolvedPackage = downloader.resolvePackageUrl(config.downloadConfig)
+                        archiveFile = File.createTempFile("kromium-jcef-bundle", resolvedPackage.archiveExtension)
+
                         downloader.downloadToFile(resolvedPackage, archiveFile) { progress ->
                             _state.value = KromiumState.Downloading(progress)
                         }
-                        
+
                         _state.value = KromiumState.Extracting
                         JcefEngineExtractor.extractArchive(archiveFile, installDir)
                         JcefEngineRegistry.markInstalled(installDir)
                     } finally {
-                        archiveFile.delete()
+                        archiveFile?.delete()
                         downloader.close()
                     }
                 }

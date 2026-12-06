@@ -6,6 +6,11 @@ package org.daviante.kromium.api.bootstrap
 sealed interface KromiumEngineDownloadSource {
 
     /**
+     * Use the provider's default version-pinned distribution source matching this Kromium release.
+     */
+    object Default : KromiumEngineDownloadSource
+
+    /**
      * Do not attempt to download the engine. The application must manually place the
      * extracted JCEF binaries in the configured installation directory.
      */
@@ -31,6 +36,9 @@ sealed interface KromiumEngineDownloadSource {
     ) : KromiumEngineDownloadSource
 
     companion object {
+        @JvmStatic
+        fun defaultSource(): KromiumEngineDownloadSource = Default
+
         @JvmStatic
         fun manual(): KromiumEngineDownloadSource = Manual
 
@@ -60,4 +68,3 @@ sealed interface KromiumEngineDownloadSource {
         ): KromiumEngineDownloadSource = GitHubRelease(repoOwner, repoName, releaseTag, apiBaseUrl)
     }
 }
-

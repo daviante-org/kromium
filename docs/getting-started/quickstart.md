@@ -26,7 +26,7 @@ Add Kromium to your `build.gradle.kts`:
 
 ```toml
 [versions]
-kromium = "1.0.0.150-b21"
+kromium = "1.0.1.150-b21"
 
 [libraries]
 kromium-api = { module = "org.daviante.kromium:kromium-api", version.ref = "kromium" }
@@ -59,7 +59,7 @@ repositories {
 }
 
 dependencies {
-    val kromiumVersion = "1.0.0.150-b21"
+    val kromiumVersion = "1.0.1.150-b21"
     
     implementation("org.daviante.kromium:kromium-api:$kromiumVersion")
     implementation("org.daviante.kromium:kromium-provider-jcef:$kromiumVersion")

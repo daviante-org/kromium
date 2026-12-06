@@ -16,7 +16,7 @@ data class KromiumEngineDownloadConfig internal constructor(
 
     class Builder {
         private var installDir: File? = null
-        private var source: KromiumEngineDownloadSource = KromiumEngineDownloadSource.GitHubRelease()
+        private var source: KromiumEngineDownloadSource = KromiumEngineDownloadSource.Default
 
         fun installDir(installDir: File) = apply { this.installDir = installDir }
         fun source(source: KromiumEngineDownloadSource) = apply { this.source = source }
