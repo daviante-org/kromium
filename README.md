@@ -9,6 +9,9 @@
 
 **Kromium** is a modern, high-performance, developer-first Chromium browser engine for Kotlin and Java desktop applications. Built on top of a modular Service Provider Interface (SPI) and Chromium Embedded Framework (CEF), Kromium delivers true off-screen rendering (OSR), modern coroutine-native APIs, and seamless embedding across JVM desktop UI toolkits.
 
+> [!WARNING]
+> **JDK 21+ Required (Starting from `v2.0.0.150-b26`):** Beginning with `v2.0.0.150-b26`, Kromium has migrated its minimum Java baseline from JDK 17 to **JDK 21 LTS** to align with active LTS support and upstream JetBrains Runtime / JCEF requirements. Projects remaining on JDK 17 should pin to `v1.0.1.150-b21` or upgrade their runtime to JDK 21+.
+
 ---
 
 ## Key Features
@@ -153,7 +156,7 @@ Comprehensive guides and API reference manuals are located in [`docs/`](docs/):
 ## License & Security
 
 Kromium is open-source software licensed under the [Apache License, Version 2.0](LICENSE).  
-Copyright © 2025–2026 [Daviante Group](https://github.com/daviantegroup). All rights reserved.
+Copyright © 2025–2027 [Daviante Group](https://github.com/daviantegroup). All rights reserved.
 
 - **Contributing:** All external contributions are governed by our [Contributing Guidelines & Contributor License Agreement (CLA)](CONTRIBUTING.md).
 - **Security:** To report security vulnerabilities responsibly, please review our [Security Policy](SECURITY.md).
