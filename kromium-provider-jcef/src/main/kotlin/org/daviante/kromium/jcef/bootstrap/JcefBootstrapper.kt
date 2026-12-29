@@ -44,12 +44,7 @@ object JcefBootstrapper {
 
         val platform = KromiumPlatformProvider.instance.current()
         val os = platform.os
-        val rawInstallDir = KromiumFileUtils.sanitizeDirectory(installDir) ?: installDir.canonicalFile
-        val safeInstallDir = if (os.isMacOS) {
-            (os as KromiumOperatingSystem.MacOS).resolveBundleRoot(rawInstallDir)
-        } else {
-            rawInstallDir
-        }
+        val safeInstallDir = resolveEffectiveInstallDir(installDir, os)
 
         // Configure JCEF System properties for org.cef.Startup
         if (os.isMacOS) {
@@ -142,15 +137,7 @@ object JcefBootstrapper {
 
         // Preload JAWT (Java AWT Native Library) from the running host JVM first so we never mix
         // a downloaded JBR 25 libjawt with a different running JDK version (e.g. Temurin 21).
-        val loadedHostJawt = try {
-            System.loadLibrary("jawt")
-            true
-        } catch (_: Throwable) {
-            false
-        }
-        if (!loadedHostJawt) {
-            loadNativeLibrary(safeInstallDir, "jawt", platform)
-        }
+        loadLibraryPreferringHostJawt("jawt", System::loadLibrary) { loadNativeLibrary(safeInstallDir, it, platform) }
 
         // Preload GPU libraries into JVM only on macOS where dyld requires dylibs in Frameworks/Libraries.
         // On Windows and Linux, jcef_helper loads GPU libraries out-of-process; loading EGL/GLESv2 directly
@@ -165,16 +152,7 @@ object JcefBootstrapper {
 
         // Configure dynamic loader for JCEF
         SystemBootstrap.setLoader { libName ->
-            if (libName.equals("jawt", ignoreCase = true)) {
-                try {
-                    System.loadLibrary("jawt")
-                } catch (_: Throwable) {
-                    loadNativeLibrary(safeInstallDir, libName, platform)
-                }
-            } else if (!loadNativeLibrary(safeInstallDir, libName, platform)) {
-                // Fallback to standard JVM library resolution
-                System.loadLibrary(libName)
-            }
+            loadLibraryPreferringHostJawt(libName, System::loadLibrary) { loadNativeLibrary(safeInstallDir, it, platform) }
         }
 
         // Configure default paths if not explicitly overridden
@@ -437,6 +415,31 @@ object JcefBootstrapper {
         } catch (e: Throwable) {
             KromiumLogger.d(TAG, "System.loadLibrary($baseName) could not resolve library: ${e.message}")
             false
+        }
+    }
+
+    internal fun resolveEffectiveInstallDir(installDir: File, os: KromiumOperatingSystem): File {
+        val rawInstallDir = KromiumFileUtils.sanitizeDirectory(installDir) ?: installDir.canonicalFile
+        return if (os is KromiumOperatingSystem.MacOS) {
+            os.resolveBundleRoot(rawInstallDir)
+        } else {
+            rawInstallDir
+        }
+    }
+
+    internal fun loadLibraryPreferringHostJawt(
+        libName: String,
+        loadHostLibrary: (String) -> Unit,
+        loadBundledLibrary: (String) -> Boolean
+    ) {
+        if (libName.equals("jawt", ignoreCase = true)) {
+            try {
+                loadHostLibrary("jawt")
+            } catch (_: Throwable) {
+                loadBundledLibrary(libName)
+            }
+        } else if (!loadBundledLibrary(libName)) {
+            loadHostLibrary(libName)
         }
     }
 }

@@ -19,5 +19,9 @@ class KromiumAwtCanvasTest {
 
         KromiumAwtCanvas.registerFactory()
         assertTrue(JcefOsrPanelFactory.hasFactory(KromiumUiFramework.AWT))
+
+        canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+        java.awt.EventQueue.invokeAndWait {}
+        kotlin.test.assertEquals(java.awt.Cursor.HAND_CURSOR, canvas.cursor.type)
     }
 }

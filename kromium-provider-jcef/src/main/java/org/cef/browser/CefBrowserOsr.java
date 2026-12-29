@@ -16,6 +16,7 @@ import org.daviante.kromium.jcef.ui.JcefShortcutHandler;
 
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.EventQueue;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.GraphicsEnvironment;
@@ -421,19 +422,26 @@ public class CefBrowserOsr extends CefBrowser_N implements CefRenderHandler {
         if (osrComponent_ != null) {
             osrComponent_.onCursorChange(cursorType);
         } else if (canvas_ != null) {
-            updateAwtCursor(canvas_, cursorType);
+            applyAwtCursor(canvas_, cursorType);
         }
         return true;
     }
 
-    private void updateAwtCursor(Component comp, int cursorType) {
+    /**
+     * Applies a JCEF cursor type constant onto an AWT/Swing {@link Component} on the AWT
+     * {@link EventQueue} dispatch thread, skipping redundant cursor updates.
+     */
+    public static void applyAwtCursor(Component comp, int cursorType) {
+        if (comp == null) {
+            return;
+        }
         Cursor c = mapCefCursorToAwt(cursorType);
-        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+        if (EventQueue.isDispatchThread()) {
             if (comp.getCursor() != c) {
                 comp.setCursor(c);
             }
         } else {
-            javax.swing.SwingUtilities.invokeLater(() -> {
+            EventQueue.invokeLater(() -> {
                 if (comp.getCursor() != c) {
                     comp.setCursor(c);
                 }

@@ -93,5 +93,27 @@ subprojects {
                 }
             }
         }
+
+        plugins.withId("org.jetbrains.kotlin.multiplatform") {
+            apply(plugin = "jacoco")
+
+            val jvmTestTask = tasks.matching { it.name == "jvmTest" }
+            val jacocoReport = tasks.register<JacocoReport>("jacocoTestReport") {
+                dependsOn(jvmTestTask)
+                executionData.setFrom(layout.buildDirectory.file("jacoco/jvmTest.exec"))
+                classDirectories.setFrom(layout.buildDirectory.dir("classes/kotlin/jvm/main"))
+                sourceDirectories.setFrom(files("src/jvmMain/kotlin", "src/commonMain/kotlin"))
+                reports {
+                    xml.required.set(true)
+                    xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml"))
+                    html.required.set(false)
+                    csv.required.set(false)
+                }
+            }
+
+            jvmTestTask.configureEach {
+                finalizedBy(jacocoReport)
+            }
+        }
     }
 }

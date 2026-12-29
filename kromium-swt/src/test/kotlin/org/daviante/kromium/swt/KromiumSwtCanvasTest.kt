@@ -116,5 +116,67 @@ class KromiumSwtCanvasTest {
         assertEquals(moveCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.MOVE_CURSOR))
         assertEquals(defaultCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(30))
     }
+
+    @Test
+    fun testSwtCanvasCursorAndEventsWhenDisplayAvailable() {
+        val display = try {
+            org.eclipse.swt.widgets.Display.getDefault()
+        } catch (_: Throwable) {
+            return
+        }
+        val shell = org.eclipse.swt.widgets.Shell(display)
+        try {
+            shell.setSize(200, 200)
+            val canvas = KromiumSwtCanvas(shell)
+            canvas.setSize(100, 100)
+            shell.open()
+            canvas.setFocus()
+
+            val buffer = SwtOsrBuffer()
+            buffer.onCursorChange(java.awt.Cursor.TEXT_CURSOR)
+            val mockOsr = io.mockk.mockk<org.cef.browser.CefBrowserOsr>(relaxed = true)
+            io.mockk.every { mockOsr.osrComponent } returns buffer
+
+            canvas.attachCefOsr(mockOsr)
+            while (display.readAndDispatch()) { /* drain asyncExec */ }
+            assertEquals(display.getSystemCursor(org.eclipse.swt.SWT.CURSOR_IBEAM), canvas.cursor)
+
+            canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+            canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+            while (display.readAndDispatch()) { /* drain asyncExec */ }
+            assertEquals(display.getSystemCursor(org.eclipse.swt.SWT.CURSOR_HAND), canvas.cursor)
+
+            // Reset widget cursor so MouseEnter restores lastCursorType
+            canvas.cursor = display.getSystemCursor(org.eclipse.swt.SWT.CURSOR_ARROW)
+
+            val mockBrowser = io.mockk.mockk<org.daviante.kromium.api.core.KromiumBrowser>(relaxed = true)
+            io.mockk.every { mockBrowser.view.surface.unwrap(org.cef.browser.CefBrowser::class) } returns mockOsr
+            canvas.attach(mockBrowser)
+            while (display.readAndDispatch()) { /* drain asyncExec */ }
+
+            for (eventType in listOf(
+                org.eclipse.swt.SWT.MouseEnter,
+                org.eclipse.swt.SWT.MouseMove,
+                org.eclipse.swt.SWT.MouseDown,
+                org.eclipse.swt.SWT.MouseUp,
+                org.eclipse.swt.SWT.MouseDoubleClick,
+                org.eclipse.swt.SWT.MouseExit
+            )) {
+                val evt = org.eclipse.swt.widgets.Event().apply {
+                    widget = canvas
+                    type = eventType
+                    x = 10
+                    y = 10
+                    button = 1
+                    count = 1
+                }
+                canvas.notifyListeners(eventType, evt)
+            }
+        } finally {
+            if (!shell.isDisposed) {
+                shell.dispose()
+            }
+        }
+    }
 }
 
