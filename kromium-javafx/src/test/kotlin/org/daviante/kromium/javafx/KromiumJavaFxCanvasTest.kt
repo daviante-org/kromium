@@ -85,7 +85,45 @@ class KromiumJavaFxCanvasTest {
 
         canvas.setPopupVisible(false)
         canvas.requestFocus()
-        canvas.onCursorChange(3) // TEXT / I-beam cursor
+        canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+        canvas.onCursorChange(java.awt.Cursor.TEXT_CURSOR) // TEXT / I-beam cursor
+
+        val latch = java.util.concurrent.CountDownLatch(1)
+        Platform.runLater {
+            assertEquals(javafx.scene.Cursor.TEXT, canvas.cursor)
+            canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+            assertEquals(javafx.scene.Cursor.HAND, canvas.cursor)
+            canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+            assertEquals(javafx.scene.Cursor.HAND, canvas.cursor)
+            latch.countDown()
+        }
+        assertTrue(latch.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
+        // Also cover off-FX-thread redundant cursor no-op branch
+        canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+        val latch2 = java.util.concurrent.CountDownLatch(1)
+        Platform.runLater { latch2.countDown() }
+        assertTrue(latch2.await(5, java.util.concurrent.TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun testToJavaFxCursorMapping() {
+        assertEquals(javafx.scene.Cursor.DEFAULT, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.DEFAULT_CURSOR))
+        assertEquals(javafx.scene.Cursor.CROSSHAIR, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.CROSSHAIR_CURSOR))
+        assertEquals(javafx.scene.Cursor.TEXT, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.TEXT_CURSOR))
+        assertEquals(javafx.scene.Cursor.WAIT, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.WAIT_CURSOR))
+        assertEquals(javafx.scene.Cursor.SW_RESIZE, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.SW_RESIZE_CURSOR))
+        assertEquals(javafx.scene.Cursor.SE_RESIZE, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.SE_RESIZE_CURSOR))
+        assertEquals(javafx.scene.Cursor.NW_RESIZE, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.NW_RESIZE_CURSOR))
+        assertEquals(javafx.scene.Cursor.NE_RESIZE, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.NE_RESIZE_CURSOR))
+        assertEquals(javafx.scene.Cursor.N_RESIZE, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.N_RESIZE_CURSOR))
+        assertEquals(javafx.scene.Cursor.S_RESIZE, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.S_RESIZE_CURSOR))
+        assertEquals(javafx.scene.Cursor.W_RESIZE, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.W_RESIZE_CURSOR))
+        assertEquals(javafx.scene.Cursor.E_RESIZE, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.E_RESIZE_CURSOR))
+        assertEquals(javafx.scene.Cursor.HAND, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.HAND_CURSOR))
+        assertEquals(javafx.scene.Cursor.MOVE, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.MOVE_CURSOR))
+        assertEquals(javafx.scene.Cursor.DEFAULT, KromiumJavaFxCanvas.toJavaFxCursor(java.awt.Cursor.CUSTOM_CURSOR))
+        assertEquals(javafx.scene.Cursor.DEFAULT, KromiumJavaFxCanvas.toJavaFxCursor(999))
     }
 
     @Test

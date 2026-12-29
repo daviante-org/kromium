@@ -65,4 +65,69 @@ class JcefOsrPanelFactoryTest {
             JcefOsrPanelFactory.unregister(KromiumUiFramework.SWT)
         }
     }
+
+    @Test
+    fun testCefBrowserOsrCursorMappingAndApplyAwtCursor() {
+        assertEquals(
+            java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.DEFAULT_CURSOR),
+            CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.DEFAULT_CURSOR)
+        )
+        assertEquals(
+            java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR),
+            CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.HAND_CURSOR)
+        )
+        assertEquals(
+            java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.TEXT_CURSOR),
+            CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.TEXT_CURSOR)
+        )
+        assertEquals(
+            java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR),
+            CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.MOVE_CURSOR)
+        )
+        assertEquals(
+            java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.DEFAULT_CURSOR),
+            CefBrowserOsr.mapCefCursorToAwt(-1)
+        )
+        assertEquals(
+            java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.DEFAULT_CURSOR),
+            CefBrowserOsr.mapCefCursorToAwt(30)
+        )
+
+        // Null component guard
+        CefBrowserOsr.applyAwtCursor(null, java.awt.Cursor.HAND_CURSOR)
+
+        val panel = javax.swing.JPanel()
+        // Off-EDT application + redundant cursor no-op branch
+        CefBrowserOsr.applyAwtCursor(panel, java.awt.Cursor.HAND_CURSOR)
+        java.awt.EventQueue.invokeAndWait {}
+        assertEquals(java.awt.Cursor.HAND_CURSOR, panel.cursor.type)
+
+        CefBrowserOsr.applyAwtCursor(panel, java.awt.Cursor.HAND_CURSOR)
+        java.awt.EventQueue.invokeAndWait {
+            assertEquals(java.awt.Cursor.HAND_CURSOR, panel.cursor.type)
+            // On-EDT change + redundant cursor no-op branch
+            CefBrowserOsr.applyAwtCursor(panel, java.awt.Cursor.TEXT_CURSOR)
+            assertEquals(java.awt.Cursor.TEXT_CURSOR, panel.cursor.type)
+            CefBrowserOsr.applyAwtCursor(panel, java.awt.Cursor.TEXT_CURSOR)
+            assertEquals(java.awt.Cursor.TEXT_CURSOR, panel.cursor.type)
+        }
+
+        // Exercise CefBrowserOsr.onCursorChange canvas fallback path
+        class TestAwtOsrPanel : javax.swing.JPanel(), JcefOsrComponent {
+            override fun onPaint(buffer: java.nio.ByteBuffer?, width: Int, height: Int, isPopup: Boolean) {}
+            override fun setPopupBounds(rect: java.awt.Rectangle?) {}
+            override fun setPopupVisible(visible: Boolean) {}
+            override fun requestFocus() = super<javax.swing.JPanel>.requestFocus()
+            override fun getUiObject(): Any = this
+        }
+        val osrPanel = TestAwtOsrPanel()
+        val cefClient = io.mockk.mockk<org.cef.CefClient>(relaxed = true)
+        val browserOsr = CefBrowserOsr(cefClient, "about:blank", false, null, null, KromiumUiFramework.HEADLESS)
+        browserOsr.setOsrComponent(osrPanel, osrPanel)
+        assertTrue(browserOsr.onCursorChange(browserOsr, java.awt.Cursor.HAND_CURSOR))
+        browserOsr.setOsrComponent(null, osrPanel)
+        assertTrue(browserOsr.onCursorChange(browserOsr, java.awt.Cursor.WAIT_CURSOR))
+        java.awt.EventQueue.invokeAndWait {}
+        assertEquals(java.awt.Cursor.WAIT_CURSOR, osrPanel.cursor.type)
+    }
 }

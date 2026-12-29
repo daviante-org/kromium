@@ -95,9 +95,14 @@ object JcefEngineRegistry {
             }
             KromiumOperatingSystem.MacOS -> {
                 KromiumOperatingSystem.MacOS.ensureMacFrameworkLinks(safeDir)
-                checkFile("Chromium Embedded Framework.framework") ||
-                    checkFile("Frameworks/Chromium Embedded Framework.framework") ||
-                    checkFile("Frameworks/cef_server.app/Contents/Frameworks/Chromium Embedded Framework.framework")
+                val macRoot = KromiumOperatingSystem.MacOS.resolveBundleRoot(safeDir)
+                fun checkMacFile(relative: String): Boolean {
+                    val file = KromiumFileUtils.resolveChild(macRoot, relative) ?: return false
+                    return file.exists()
+                }
+                checkMacFile("Chromium Embedded Framework.framework") ||
+                    checkMacFile("Frameworks/Chromium Embedded Framework.framework") ||
+                    checkMacFile("Frameworks/cef_server.app/Contents/Frameworks/Chromium Embedded Framework.framework")
             }
             KromiumOperatingSystem.Linux -> {
                 (checkFile("libcef.so") || checkFile("lib/libcef.so")) &&

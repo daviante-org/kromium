@@ -71,9 +71,9 @@ We are committed to providing a welcoming, inclusive, and professional environme
 
 ### Java Development Kit (JDK)
 
-- **JDK 17 or higher** is required (JDK 21 is actively tested and recommended).
+- **JDK 21 or higher** is required (JDK 21 LTS is actively tested and recommended).
 - Recommended distribution: **[Eclipse Temurin](https://adoptium.net/)** (OpenSearch / Adoptium) or **JetBrains Runtime (JBR)**.
-- Ensure `JAVA_HOME` environment variable points to your JDK 17+ installation:
+- Ensure `JAVA_HOME` environment variable points to your JDK 21+ installation:
   ```bash
   # Verify Java version
   java -version

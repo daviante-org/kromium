@@ -13,12 +13,31 @@ sealed class KromiumOperatingSystem(val name: String, private vararg val aliases
 
     data object MacOS : KromiumOperatingSystem("mac", "mac", "darwin", "osx") {
         /**
+         * Resolves the effective macOS JBR bundle root (`Contents/` when extracted from an official
+         * JetBrains Runtime `.tar.gz` archive, or [installDir] itself when pre-flattened or pointed
+         * directly at `Contents`).
+         */
+        fun resolveBundleRoot(installDir: File): File {
+            val safeBase = KromiumFileUtils.sanitizeDirectory(installDir) ?: installDir.canonicalFile
+            val contentsDir = KromiumFileUtils.resolveChild(safeBase, "Contents")
+            return if (
+                contentsDir != null &&
+                contentsDir.isDirectory &&
+                (File(contentsDir, "Frameworks").isDirectory || File(contentsDir, "Home").isDirectory)
+            ) {
+                contentsDir
+            } else {
+                safeBase
+            }
+        }
+
+        /**
          * Resolves the actual directory where CEF frameworks and helper apps reside.
          * In JBR 25, they live inside cef_server.app/Contents/Frameworks.
          * In older JBR releases, they live directly under Frameworks.
          */
         private fun resolveCefFrameworksDir(installDir: File): File {
-            val safeBase = KromiumFileUtils.sanitizeDirectory(installDir) ?: installDir.canonicalFile
+            val safeBase = resolveBundleRoot(installDir)
             val cefServerDir = KromiumFileUtils.resolveChild(safeBase, "Frameworks/cef_server.app/Contents/Frameworks")
             return if (cefServerDir != null && cefServerDir.exists()) {
                 cefServerDir
@@ -32,7 +51,7 @@ sealed class KromiumOperatingSystem(val name: String, private vararg val aliases
          * Chromium Embedded Framework.framework and helper apps via standard rpath.
          */
         fun ensureMacFrameworkLinks(installDir: File) {
-            val safeBase = installDir.canonicalFile
+            val safeBase = resolveBundleRoot(installDir).canonicalFile
             if (safeBase.path.contains("..")) return
 
             val frameworksDir = File(safeBase, "Frameworks").canonicalFile
@@ -93,7 +112,7 @@ sealed class KromiumOperatingSystem(val name: String, private vararg val aliases
         }
 
         fun getFrameworkPath(installDir: File, inFrameworks: Boolean = false): String {
-            val safeBase = KromiumFileUtils.sanitizeDirectory(installDir) ?: installDir.canonicalFile
+            val safeBase = resolveBundleRoot(installDir)
             val baseDir = if (inFrameworks) resolveCefFrameworksDir(safeBase) else safeBase
             val frameworkFile = KromiumFileUtils.resolveChild(baseDir, "Chromium Embedded Framework.framework")
                 ?: File(baseDir, "Chromium Embedded Framework.framework")
@@ -119,7 +138,7 @@ sealed class KromiumOperatingSystem(val name: String, private vararg val aliases
         }
 
         override fun getServerPath(installDir: File): String? {
-            val safeBase = KromiumFileUtils.sanitizeDirectory(installDir) ?: installDir.canonicalFile
+            val safeBase = resolveBundleRoot(installDir)
             val candidates = listOf(
                 KromiumFileUtils.resolveChild(safeBase, "Frameworks/cef_server.app/Contents/MacOS/cef_server"),
                 KromiumFileUtils.resolveChild(safeBase, "cef_server.app/Contents/MacOS/cef_server"),

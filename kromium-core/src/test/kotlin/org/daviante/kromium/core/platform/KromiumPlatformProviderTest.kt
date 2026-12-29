@@ -66,6 +66,33 @@ class KromiumPlatformProviderTest {
             assertTrue(argList[1].startsWith("--main-bundle-path="))
             assertTrue(argList[2].startsWith("--browser-subprocess-path="))
             assertEquals("--custom-arg=1", argList[3])
+
+            // Also verify nested Contents/ layout extracted from official macOS JBR archives
+            val nestedTempDir = Files.createTempDirectory("macos_contents_bundle_test").toFile()
+            try {
+                val nestedCefFrameworks = File(nestedTempDir, "Contents/Frameworks/cef_server.app/Contents/Frameworks")
+                nestedCefFrameworks.mkdirs()
+                assertEquals(File(nestedTempDir, "Contents").canonicalPath, KromiumOperatingSystem.MacOS.resolveBundleRoot(nestedTempDir).canonicalPath)
+                KromiumOperatingSystem.MacOS.ensureMacFrameworkLinks(nestedTempDir)
+                KromiumOperatingSystem.MacOS.getServerPath(nestedTempDir)
+                assertTrue(
+                    KromiumOperatingSystem.MacOS.getBrowserPath(nestedTempDir).replace('\\', '/')
+                        .contains("Contents/Frameworks/cef_server.app/Contents/Frameworks/jcef Helper.app/Contents/MacOS/jcef Helper")
+                )
+            } finally {
+                nestedTempDir.deleteRecursively()
+            }
+
+            // Verify Contents/Home-only layout and empty Contents/ fallback
+            val homeOnlyDir = Files.createTempDirectory("macos_contents_home_test").toFile()
+            try {
+                File(homeOnlyDir, "Contents").mkdirs()
+                assertEquals(homeOnlyDir.canonicalPath, KromiumOperatingSystem.MacOS.resolveBundleRoot(homeOnlyDir).canonicalPath)
+                File(homeOnlyDir, "Contents/Home").mkdirs()
+                assertEquals(File(homeOnlyDir, "Contents").canonicalPath, KromiumOperatingSystem.MacOS.resolveBundleRoot(homeOnlyDir).canonicalPath)
+            } finally {
+                homeOnlyDir.deleteRecursively()
+            }
         } finally {
             tempDir.deleteRecursively()
         }

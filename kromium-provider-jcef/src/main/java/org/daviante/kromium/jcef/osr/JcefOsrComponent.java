@@ -32,7 +32,12 @@ public interface JcefOsrComponent {
     void setPopupVisible(boolean visible);
 
     /**
-     * Called when Chromium changes the mouse cursor over a web element (e.g. I-beam for text inputs).
+     * Called when Chromium changes the mouse cursor over a web element (e.g. pointing hand for
+     * buttons/links, I-beam for text inputs).
+     *
+     * @param cursorType Predefined {@link java.awt.Cursor} type constant ({@code 0..13}, e.g.
+     *                   {@link java.awt.Cursor#HAND_CURSOR}, {@link java.awt.Cursor#TEXT_CURSOR})
+     *                   pre-mapped by JCEF from Chromium's {@code cef_cursor_type_t}.
      */
     default void onCursorChange(int cursorType) {}
 

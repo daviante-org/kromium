@@ -16,6 +16,7 @@ import org.daviante.kromium.jcef.ui.JcefShortcutHandler;
 
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.EventQueue;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.GraphicsEnvironment;
@@ -421,35 +422,46 @@ public class CefBrowserOsr extends CefBrowser_N implements CefRenderHandler {
         if (osrComponent_ != null) {
             osrComponent_.onCursorChange(cursorType);
         } else if (canvas_ != null) {
-            updateAwtCursor(canvas_, cursorType);
+            applyAwtCursor(canvas_, cursorType);
         }
         return true;
     }
 
-    private void updateAwtCursor(Component comp, int cursorType) {
+    /**
+     * Applies a JCEF cursor type constant onto an AWT/Swing {@link Component} on the AWT
+     * {@link EventQueue} dispatch thread, skipping redundant cursor updates.
+     */
+    public static void applyAwtCursor(Component comp, int cursorType) {
+        if (comp == null) {
+            return;
+        }
         Cursor c = mapCefCursorToAwt(cursorType);
-        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
-            comp.setCursor(c);
+        if (EventQueue.isDispatchThread()) {
+            if (comp.getCursor() != c) {
+                comp.setCursor(c);
+            }
         } else {
-            javax.swing.SwingUtilities.invokeLater(() -> comp.setCursor(c));
+            EventQueue.invokeLater(() -> {
+                if (comp.getCursor() != c) {
+                    comp.setCursor(c);
+                }
+            });
         }
     }
 
+    /**
+     * Resolves the predefined {@link Cursor} for a cursor type supplied by JCEF's
+     * {@code onCursorChange} callback.
+     *
+     * <p>Note: JCEF's native and remote bridges already translate Chromium's
+     * {@code cef_cursor_type_t} enum into {@link Cursor} predefined constants ({@code 0..13})
+     * before invoking {@code onCursorChange}.</p>
+     */
     public static Cursor mapCefCursorToAwt(int cursorType) {
-        int awtType = switch (cursorType) {
-            case 0 -> Cursor.DEFAULT_CURSOR;
-            case 1, 31 -> Cursor.CROSSHAIR_CURSOR;
-            case 2, 33, 37, 38, 39, 40 -> Cursor.HAND_CURSOR;
-            case 3, 30 -> Cursor.TEXT_CURSOR; // I-beam cursor for text inputs / vertical text
-            case 4, 34 -> Cursor.WAIT_CURSOR;
-            case 6, 13, 15, 18, 21, 28 -> Cursor.E_RESIZE_CURSOR;
-            case 7, 10, 14, 19, 22, 25 -> Cursor.N_RESIZE_CURSOR;
-            case 8, 12, 16, 23, 27 -> Cursor.NE_RESIZE_CURSOR;
-            case 9, 11, 17, 24, 26 -> Cursor.NW_RESIZE_CURSOR;
-            case 20, 29 -> Cursor.MOVE_CURSOR;
-            default -> Cursor.DEFAULT_CURSOR;
-        };
-        return Cursor.getPredefinedCursor(awtType);
+        if (cursorType >= Cursor.DEFAULT_CURSOR && cursorType <= Cursor.MOVE_CURSOR) {
+            return Cursor.getPredefinedCursor(cursorType);
+        }
+        return Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR);
     }
 
     @Override

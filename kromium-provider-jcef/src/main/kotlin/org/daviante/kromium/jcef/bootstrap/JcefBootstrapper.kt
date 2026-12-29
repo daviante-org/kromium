@@ -44,7 +44,7 @@ object JcefBootstrapper {
 
         val platform = KromiumPlatformProvider.instance.current()
         val os = platform.os
-        val safeInstallDir = KromiumFileUtils.sanitizeDirectory(installDir) ?: installDir.canonicalFile
+        val safeInstallDir = resolveEffectiveInstallDir(installDir, os)
 
         // Configure JCEF System properties for org.cef.Startup
         if (os.isMacOS) {
@@ -135,15 +135,16 @@ object JcefBootstrapper {
             "CEF process model initialized: ${if (effectiveRemote) "OUT_OF_PROCESS (remote cef_server)" else "IN_PROCESS (local)"}"
         )
 
-        // Preload JAWT (Java AWT Native Library)
-        loadNativeLibrary(installDir, "jawt", platform)
+        // Preload JAWT (Java AWT Native Library) from the running host JVM first so we never mix
+        // a downloaded JBR 25 libjawt with a different running JDK version (e.g. Temurin 21).
+        loadLibraryPreferringHostJawt("jawt", System::loadLibrary) { loadNativeLibrary(safeInstallDir, it, platform) }
 
         // Preload GPU libraries into JVM only on macOS where dyld requires dylibs in Frameworks/Libraries.
         // On Windows and Linux, jcef_helper loads GPU libraries out-of-process; loading EGL/GLESv2 directly
         // into the JVM process injects ANGLE hooks that corrupt Skiko's Direct3D device (skiko-windows-x64.dll crash).
         if (os.isMacOS && !effectiveRemote && gpuMode != KromiumGpuMode.SOFTWARE && cefArgs.none { it.trim().equals("--disable-gpu", ignoreCase = true) }) {
             val macOs = os as KromiumOperatingSystem.MacOS
-            val gpuLibPath = File(macOs.getFrameworkPath(installDir, inFrameworks = true), "Libraries")
+            val gpuLibPath = File(macOs.getFrameworkPath(safeInstallDir, inFrameworks = true), "Libraries")
             loadNativeLibrary(gpuLibPath, "EGL", platform)
             loadNativeLibrary(gpuLibPath, "GLESv2", platform)
             loadNativeLibrary(gpuLibPath, "vk_swiftshader", platform)
@@ -151,10 +152,7 @@ object JcefBootstrapper {
 
         // Configure dynamic loader for JCEF
         SystemBootstrap.setLoader { libName ->
-            if (!loadNativeLibrary(installDir, libName, platform)) {
-                // Fallback to standard JVM library resolution
-                System.loadLibrary(libName)
-            }
+            loadLibraryPreferringHostJawt(libName, System::loadLibrary) { loadNativeLibrary(safeInstallDir, it, platform) }
         }
 
         // Configure default paths if not explicitly overridden
@@ -193,7 +191,7 @@ object JcefBootstrapper {
         }
 
         // Prepare startup arguments with platform-specific fixed arguments
-        val launchArgs = os.getFixedArgs(installDir, cefArgs)
+        val launchArgs = os.getFixedArgs(safeInstallDir, cefArgs)
 
         // Register CefAppHandler to inject command-line switches and register custom schemes
         try {
@@ -261,7 +259,7 @@ object JcefBootstrapper {
         // Load core Chromium binaries into JVM only when running in-process
         if (!effectiveRemote) {
             if (!os.isMacOS) {
-                loadNativeLibrary(installDir, "libcef", platform)
+                loadNativeLibrary(safeInstallDir, "libcef", platform)
             }
         }
 
@@ -417,6 +415,31 @@ object JcefBootstrapper {
         } catch (e: Throwable) {
             KromiumLogger.d(TAG, "System.loadLibrary($baseName) could not resolve library: ${e.message}")
             false
+        }
+    }
+
+    internal fun resolveEffectiveInstallDir(installDir: File, os: KromiumOperatingSystem): File {
+        val rawInstallDir = KromiumFileUtils.sanitizeDirectory(installDir) ?: installDir.canonicalFile
+        return if (os is KromiumOperatingSystem.MacOS) {
+            os.resolveBundleRoot(rawInstallDir)
+        } else {
+            rawInstallDir
+        }
+    }
+
+    internal fun loadLibraryPreferringHostJawt(
+        libName: String,
+        loadHostLibrary: (String) -> Unit,
+        loadBundledLibrary: (String) -> Boolean
+    ) {
+        if (libName.equals("jawt", ignoreCase = true)) {
+            try {
+                loadHostLibrary("jawt")
+            } catch (_: Throwable) {
+                loadBundledLibrary(libName)
+            }
+        } else if (!loadBundledLibrary(libName)) {
+            loadHostLibrary(libName)
         }
     }
 }

@@ -19,5 +19,9 @@ class KromiumComposeCanvasTest {
 
         KromiumComposeCanvas.registerFactory()
         assertTrue(JcefOsrPanelFactory.hasFactory(KromiumUiFramework.COMPOSE))
+
+        canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+        java.awt.EventQueue.invokeAndWait {}
+        kotlin.test.assertEquals(java.awt.Cursor.HAND_CURSOR, canvas.cursor.type)
     }
 }

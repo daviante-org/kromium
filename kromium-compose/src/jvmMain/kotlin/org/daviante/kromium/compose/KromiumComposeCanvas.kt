@@ -54,10 +54,7 @@ open class KromiumComposeCanvas : JPanel(), JcefOsrComponent {
     }
 
     override fun onCursorChange(cursorType: Int) {
-        val awtCursor = CefBrowserOsr.mapCefCursorToAwt(cursorType)
-        javax.swing.SwingUtilities.invokeLater {
-            cursor = awtCursor
-        }
+        CefBrowserOsr.applyAwtCursor(this, cursorType)
     }
 
     override fun onPaint(buffer: ByteBuffer, width: Int, height: Int, isPopup: Boolean) {

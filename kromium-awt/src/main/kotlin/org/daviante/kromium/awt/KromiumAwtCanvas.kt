@@ -53,8 +53,7 @@ open class KromiumAwtCanvas : Canvas(), JcefOsrComponent {
     }
 
     override fun onCursorChange(cursorType: Int) {
-        val awtCursor = CefBrowserOsr.mapCefCursorToAwt(cursorType)
-        cursor = awtCursor
+        CefBrowserOsr.applyAwtCursor(this, cursorType)
     }
 
     override fun update(g: Graphics) {
