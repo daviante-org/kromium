@@ -76,7 +76,7 @@ repositories {
 }
 
 dependencies {
-    val kromiumVersion = "1.0.1.150-b21"
+    val kromiumVersion = "2.0.0.150-b26"
 
     implementation("org.daviante.kromium:kromium-api:$kromiumVersion")
     implementation("org.daviante.kromium:kromium-provider-jcef:$kromiumVersion")

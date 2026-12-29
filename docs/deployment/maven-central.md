@@ -55,7 +55,7 @@ The workflow `.github/workflows/publish-maven-central.yml` runs automatically on
 You can verify the generated POMs, sources, and artifacts locally without uploading:
 
 ```bash
-./gradlew publishToMavenLocal -Pversion=1.0.0.150-b21 --no-daemon
+./gradlew publishToMavenLocal -Pversion=2.0.0.150-b26 --no-daemon
 ```
 
 ---
@@ -102,12 +102,12 @@ No `<repositories>` block is required since Maven Central is enabled by default:
   <dependency>
     <groupId>org.daviante.kromium</groupId>
     <artifactId>kromium-api</artifactId>
-    <version>1.0.1.150-b21</version>
+    <version>2.0.0.150-b26</version>
   </dependency>
   <dependency>
     <groupId>org.daviante.kromium</groupId>
     <artifactId>kromium-provider-jcef</artifactId>
-    <version>1.0.1.150-b21</version>
+    <version>2.0.0.150-b26</version>
   </dependency>
 </dependencies>
 ```
