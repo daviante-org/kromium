@@ -25,3 +25,7 @@ application {
         emptyList()
     }
 }
+
+kotlin {
+    jvmToolchain(21)
+}

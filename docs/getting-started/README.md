@@ -12,7 +12,7 @@ Welcome to the **Getting Started** section of Kromium documentation. Whether you
 
 ### 1. [5-Minute Quickstart Guide](quickstart.md)
 The fastest path to running Kromium:
-- System prerequisites (JDK 17+, Windows, macOS, Linux).
+- System prerequisites (JDK 21+, Windows, macOS, Linux).
 - Adding Gradle dependencies with Version Catalogs or direct coordinates.
 - Engine lifecycle bootstrapping (`JcefProvider.createEngine()`).
 - Creating isolated browser clients and handling shutdown hooks.

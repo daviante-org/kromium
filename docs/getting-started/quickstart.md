@@ -10,7 +10,7 @@ This guide will walk you through adding Kromium to your Gradle project, bootstra
 
 ## Prerequisites
 
-- **JDK:** Java 17 or higher (Java 21 LTS recommended, e.g., Eclipse Temurin).
+- **JDK:** Java 21 LTS or higher (e.g., Eclipse Temurin or JetBrains Runtime).
 - **Supported Operating Systems:**
   - **Windows:** 10 / 11 (x86_64, ARM64)
   - **macOS:** 12+ Monterey, Ventura, Sonoma, Sequoia (Intel x86_64, Apple Silicon ARM64)

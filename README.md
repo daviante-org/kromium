@@ -5,7 +5,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.10-blue.svg)](https://kotlinlang.org)
 [![Compose Multiplatform](https://img.shields.io/badge/Compose-1.7.3-purple.svg)](https://www.jetbrains.com/lp/compose-multiplatform/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Java](https://img.shields.io/badge/JDK-17%2B-orange.svg)](https://adoptium.net)
+[![Java](https://img.shields.io/badge/JDK-21%2B-orange.svg)](https://adoptium.net)
 
 **Kromium** is a modern, high-performance, developer-first Chromium browser engine for Kotlin and Java desktop applications. Built on top of a modular Service Provider Interface (SPI) and Chromium Embedded Framework (CEF), Kromium delivers true off-screen rendering (OSR), modern coroutine-native APIs, and seamless embedding across JVM desktop UI toolkits.
 
