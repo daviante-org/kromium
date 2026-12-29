@@ -46,6 +46,16 @@ class JcefEngineRegistryTest {
 
             assertTrue(JcefEngineRegistry.isInstalled(tempDir), "Should be installed after marking and placing complete binaries")
 
+            if (platform.os == KromiumOperatingSystem.MacOS) {
+                val nestedMacDir = Files.createTempDirectory("kromium-test-registry-macos-contents").toFile()
+                try {
+                    File(nestedMacDir, "Contents/Frameworks/cef_server.app/Contents/Frameworks/Chromium Embedded Framework.framework").mkdirs()
+                    assertTrue(JcefEngineRegistry.isInstalled(nestedMacDir), "Should detect macOS JBR archive extracted under Contents/")
+                } finally {
+                    nestedMacDir.deleteRecursively()
+                }
+            }
+
         } finally {
             tempDir.deleteRecursively()
         }

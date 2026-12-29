@@ -66,6 +66,20 @@ class KromiumPlatformProviderTest {
             assertTrue(argList[1].startsWith("--main-bundle-path="))
             assertTrue(argList[2].startsWith("--browser-subprocess-path="))
             assertEquals("--custom-arg=1", argList[3])
+
+            // Also verify nested Contents/ layout extracted from official macOS JBR archives
+            val nestedTempDir = Files.createTempDirectory("macos_contents_bundle_test").toFile()
+            try {
+                val nestedCefFrameworks = File(nestedTempDir, "Contents/Frameworks/cef_server.app/Contents/Frameworks")
+                nestedCefFrameworks.mkdirs()
+                assertEquals(File(nestedTempDir, "Contents").canonicalPath, KromiumOperatingSystem.MacOS.resolveBundleRoot(nestedTempDir).canonicalPath)
+                assertTrue(
+                    KromiumOperatingSystem.MacOS.getBrowserPath(nestedTempDir).replace('\\', '/')
+                        .contains("Contents/Frameworks/cef_server.app/Contents/Frameworks/jcef Helper.app/Contents/MacOS/jcef Helper")
+                )
+            } finally {
+                nestedTempDir.deleteRecursively()
+            }
         } finally {
             tempDir.deleteRecursively()
         }
