@@ -339,21 +339,17 @@ class KromiumJavaFxCanvas @JvmOverloads constructor(
     }
 
     override fun onCursorChange(cursorType: Int) {
-        val fxCursor = when (cursorType) {
-            0 -> javafx.scene.Cursor.DEFAULT
-            1 -> javafx.scene.Cursor.CROSSHAIR
-            2 -> javafx.scene.Cursor.HAND
-            3 -> javafx.scene.Cursor.TEXT // I-beam pointer for text inputs
-            4 -> javafx.scene.Cursor.WAIT
-            6, 13, 15 -> javafx.scene.Cursor.H_RESIZE
-            7, 10, 14 -> javafx.scene.Cursor.V_RESIZE
-            8, 12 -> javafx.scene.Cursor.NE_RESIZE
-            9, 11 -> javafx.scene.Cursor.NW_RESIZE
-            29 -> javafx.scene.Cursor.MOVE
-            else -> javafx.scene.Cursor.DEFAULT
-        }
-        Platform.runLater {
-            cursor = fxCursor
+        val fxCursor = toJavaFxCursor(cursorType)
+        if (Platform.isFxApplicationThread()) {
+            if (cursor != fxCursor) {
+                cursor = fxCursor
+            }
+        } else {
+            Platform.runLater {
+                if (cursor != fxCursor) {
+                    cursor = fxCursor
+                }
+            }
         }
     }
 
@@ -536,6 +532,30 @@ class KromiumJavaFxCanvas @JvmOverloads constructor(
         @JvmStatic
         fun registerFactory() {
             JcefOsrPanelFactory.register(KromiumUiFramework.JAVAFX, Factory())
+        }
+
+        /**
+         * Maps JCEF's predefined [java.awt.Cursor] type constants to native JavaFX [javafx.scene.Cursor] instances.
+         */
+        @JvmStatic
+        fun toJavaFxCursor(cursorType: Int): javafx.scene.Cursor {
+            return when (cursorType) {
+                java.awt.Cursor.DEFAULT_CURSOR -> javafx.scene.Cursor.DEFAULT
+                java.awt.Cursor.CROSSHAIR_CURSOR -> javafx.scene.Cursor.CROSSHAIR
+                java.awt.Cursor.TEXT_CURSOR -> javafx.scene.Cursor.TEXT
+                java.awt.Cursor.WAIT_CURSOR -> javafx.scene.Cursor.WAIT
+                java.awt.Cursor.SW_RESIZE_CURSOR -> javafx.scene.Cursor.SW_RESIZE
+                java.awt.Cursor.SE_RESIZE_CURSOR -> javafx.scene.Cursor.SE_RESIZE
+                java.awt.Cursor.NW_RESIZE_CURSOR -> javafx.scene.Cursor.NW_RESIZE
+                java.awt.Cursor.NE_RESIZE_CURSOR -> javafx.scene.Cursor.NE_RESIZE
+                java.awt.Cursor.N_RESIZE_CURSOR -> javafx.scene.Cursor.N_RESIZE
+                java.awt.Cursor.S_RESIZE_CURSOR -> javafx.scene.Cursor.S_RESIZE
+                java.awt.Cursor.W_RESIZE_CURSOR -> javafx.scene.Cursor.W_RESIZE
+                java.awt.Cursor.E_RESIZE_CURSOR -> javafx.scene.Cursor.E_RESIZE
+                java.awt.Cursor.HAND_CURSOR -> javafx.scene.Cursor.HAND
+                java.awt.Cursor.MOVE_CURSOR -> javafx.scene.Cursor.MOVE
+                else -> javafx.scene.Cursor.DEFAULT
+            }
         }
     }
 }

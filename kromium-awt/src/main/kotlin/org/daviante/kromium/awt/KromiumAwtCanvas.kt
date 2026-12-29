@@ -9,6 +9,7 @@ import org.daviante.kromium.jcef.osr.JcefOsrComponentFactory
 import org.daviante.kromium.jcef.osr.JcefOsrPanelFactory
 import java.awt.Canvas
 import java.awt.Component
+import java.awt.EventQueue
 import java.awt.Graphics
 import java.awt.Rectangle
 import java.awt.RenderingHints
@@ -54,7 +55,17 @@ open class KromiumAwtCanvas : Canvas(), JcefOsrComponent {
 
     override fun onCursorChange(cursorType: Int) {
         val awtCursor = CefBrowserOsr.mapCefCursorToAwt(cursorType)
-        cursor = awtCursor
+        if (EventQueue.isDispatchThread()) {
+            if (cursor != awtCursor) {
+                cursor = awtCursor
+            }
+        } else {
+            EventQueue.invokeLater {
+                if (cursor != awtCursor) {
+                    cursor = awtCursor
+                }
+            }
+        }
     }
 
     override fun update(g: Graphics) {

@@ -85,7 +85,19 @@ class KromiumJavaFxCanvasTest {
 
         canvas.setPopupVisible(false)
         canvas.requestFocus()
-        canvas.onCursorChange(3) // TEXT / I-beam cursor
+        canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+        canvas.onCursorChange(java.awt.Cursor.TEXT_CURSOR) // TEXT / I-beam cursor
+
+        val latch = java.util.concurrent.CountDownLatch(1)
+        Platform.runLater {
+            assertEquals(javafx.scene.Cursor.TEXT, canvas.cursor)
+            canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+            assertEquals(javafx.scene.Cursor.HAND, canvas.cursor)
+            canvas.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+            assertEquals(javafx.scene.Cursor.HAND, canvas.cursor)
+            latch.countDown()
+        }
+        assertTrue(latch.await(5, java.util.concurrent.TimeUnit.SECONDS))
     }
 
     @Test

@@ -138,6 +138,7 @@ class KromiumSwtCanvas @JvmOverloads constructor(
             if (buf != null && oldComponent.lastWidth > 0 && oldComponent.lastHeight > 0) {
                 onPaint(buf, oldComponent.lastWidth, oldComponent.lastHeight, oldComponent.isLastPopup)
             }
+            oldComponent.lastCursorType?.let { onCursorChange(it) }
         }
 
         // Configure initial DPI and size
@@ -150,6 +151,9 @@ class KromiumSwtCanvas @JvmOverloads constructor(
                 osr?.notifyResized(ca.width, ca.height)
             }
             osr?.createImmediately()
+            if (isFocusControl) {
+                osr?.setFocus(true)
+            }
         }
     }
 
@@ -166,6 +170,7 @@ class KromiumSwtCanvas @JvmOverloads constructor(
             if (buf != null && oldComponent.lastWidth > 0 && oldComponent.lastHeight > 0) {
                 onPaint(buf, oldComponent.lastWidth, oldComponent.lastHeight, oldComponent.isLastPopup)
             }
+            oldComponent.lastCursorType?.let { onCursorChange(it) }
         }
 
         if (!isDisposed) {
@@ -177,6 +182,9 @@ class KromiumSwtCanvas @JvmOverloads constructor(
                 osr.notifyResized(ca.width, ca.height)
             }
             osr.createImmediately()
+            if (isFocusControl) {
+                osr.setFocus(true)
+            }
         }
     }
 
@@ -236,7 +244,6 @@ class KromiumSwtCanvas @JvmOverloads constructor(
 
     override fun onCursorChange(cursorType: Int) {
         if (isDisposed) return
-        if (lastCursorType == cursorType) return
         lastCursorType = cursorType
 
         display.asyncExec {
@@ -246,7 +253,6 @@ class KromiumSwtCanvas @JvmOverloads constructor(
                 if (cursor != newCursor) {
                     cursor = newCursor
                 }
-                display.update()
             }
         }
     }
@@ -339,13 +345,14 @@ class KromiumSwtCanvas @JvmOverloads constructor(
             override fun mouseDown(e: org.eclipse.swt.events.MouseEvent) {
                 forceFocus()
                 cefBrowser?.setFocus(true)
-                val awtEvent = toAwtMouseEvent(e, AwtMouseEvent.MOUSE_PRESSED)
+                val awtEvent = toAwtMouseEvent(e, AwtMouseEvent.MOUSE_PRESSED, clickCount = e.count.coerceAtLeast(1))
                 cefBrowser?.sendMouseEvent(awtEvent)
             }
 
             override fun mouseUp(e: org.eclipse.swt.events.MouseEvent) {
-                val awtEvent = toAwtMouseEvent(e, AwtMouseEvent.MOUSE_RELEASED)
+                val awtEvent = toAwtMouseEvent(e, AwtMouseEvent.MOUSE_RELEASED, clickCount = e.count.coerceAtLeast(1))
                 cefBrowser?.sendMouseEvent(awtEvent)
+                cefBrowser?.setFocus(true)
             }
 
             override fun mouseDoubleClick(e: org.eclipse.swt.events.MouseEvent) {
@@ -365,15 +372,18 @@ class KromiumSwtCanvas @JvmOverloads constructor(
             override fun mouseEnter(e: org.eclipse.swt.events.MouseEvent) {
                 val awtEvent = toAwtMouseEvent(e, AwtMouseEvent.MOUSE_ENTERED)
                 cefBrowser?.sendMouseEvent(awtEvent)
+                val savedType = lastCursorType
+                if (!isDisposed && savedType >= 0) {
+                    val restored = display.getSystemCursor(toSwtCursor(savedType))
+                    if (cursor != restored) {
+                        cursor = restored
+                    }
+                }
             }
 
             override fun mouseExit(e: org.eclipse.swt.events.MouseEvent) {
                 val awtEvent = toAwtMouseEvent(e, AwtMouseEvent.MOUSE_EXITED)
                 cefBrowser?.sendMouseEvent(awtEvent)
-                if (!isDisposed) {
-                    lastCursorType = -1
-                    cursor = null
-                }
             }
         })
 
@@ -485,7 +495,7 @@ class KromiumSwtCanvas @JvmOverloads constructor(
     private fun toAwtMouseEvent(
         e: org.eclipse.swt.events.MouseEvent,
         id: Int,
-        clickCount: Int = 1
+        clickCount: Int = 0
     ): AwtMouseEvent {
         val button = when (e.button) {
             1 -> AwtMouseEvent.BUTTON1
@@ -548,31 +558,25 @@ class KromiumSwtCanvas @JvmOverloads constructor(
         }
 
         /**
-         * Maps Chromium cursor types to native Eclipse SWT cursor constants.
+         * Maps JCEF's predefined [java.awt.Cursor] type constants to native Eclipse SWT cursor constants.
          */
         @JvmStatic
         fun toSwtCursor(cursorType: Int): Int {
             return when (cursorType) {
-                0 -> SWT.CURSOR_ARROW
-                1 -> SWT.CURSOR_CROSS
-                2 -> SWT.CURSOR_HAND
-                3 -> SWT.CURSOR_IBEAM // I-beam pointer for text inputs
-                4 -> SWT.CURSOR_WAIT
-                5 -> SWT.CURSOR_HELP
-                6, 13, 15 -> SWT.CURSOR_SIZEWE
-                7, 10, 14 -> SWT.CURSOR_SIZENS
-                8, 12, 16 -> SWT.CURSOR_SIZENESW
-                9, 11, 17 -> SWT.CURSOR_SIZENWSE
-                18, 21, 28 -> SWT.CURSOR_SIZEWE
-                19, 22, 25 -> SWT.CURSOR_SIZENS
-                20, 29 -> SWT.CURSOR_SIZEALL
-                23, 27 -> SWT.CURSOR_SIZENESW
-                24, 26 -> SWT.CURSOR_SIZENWSE
-                30 -> SWT.CURSOR_IBEAM
-                31 -> SWT.CURSOR_CROSS
-                33, 37, 38, 39, 40 -> SWT.CURSOR_HAND
-                34 -> SWT.CURSOR_APPSTARTING
-                35, 36 -> SWT.CURSOR_NO
+                java.awt.Cursor.DEFAULT_CURSOR -> SWT.CURSOR_ARROW
+                java.awt.Cursor.CROSSHAIR_CURSOR -> SWT.CURSOR_CROSS
+                java.awt.Cursor.TEXT_CURSOR -> SWT.CURSOR_IBEAM
+                java.awt.Cursor.WAIT_CURSOR -> SWT.CURSOR_WAIT
+                java.awt.Cursor.SW_RESIZE_CURSOR,
+                java.awt.Cursor.NE_RESIZE_CURSOR -> SWT.CURSOR_SIZENESW
+                java.awt.Cursor.SE_RESIZE_CURSOR,
+                java.awt.Cursor.NW_RESIZE_CURSOR -> SWT.CURSOR_SIZENWSE
+                java.awt.Cursor.N_RESIZE_CURSOR,
+                java.awt.Cursor.S_RESIZE_CURSOR -> SWT.CURSOR_SIZENS
+                java.awt.Cursor.W_RESIZE_CURSOR,
+                java.awt.Cursor.E_RESIZE_CURSOR -> SWT.CURSOR_SIZEWE
+                java.awt.Cursor.HAND_CURSOR -> SWT.CURSOR_HAND
+                java.awt.Cursor.MOVE_CURSOR -> SWT.CURSOR_SIZEALL
                 else -> SWT.CURSOR_ARROW
             }
         }

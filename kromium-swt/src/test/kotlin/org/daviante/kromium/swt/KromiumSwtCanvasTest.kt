@@ -74,17 +74,31 @@ class KromiumSwtCanvasTest {
         assertEquals(rect, buffer.popupBounds)
         buffer.setPopupVisible(true)
         assertEquals(true, buffer.isPopupVisible)
+
+        assertEquals(null, buffer.lastCursorType)
+        buffer.onCursorChange(java.awt.Cursor.HAND_CURSOR)
+        assertEquals(java.awt.Cursor.HAND_CURSOR, buffer.lastCursorType)
     }
 
     @Test
     fun testToSwtCursorMapping() {
-        assertEquals(org.eclipse.swt.SWT.CURSOR_ARROW, KromiumSwtCanvas.toSwtCursor(0))
-        assertEquals(org.eclipse.swt.SWT.CURSOR_CROSS, KromiumSwtCanvas.toSwtCursor(1))
-        assertEquals(org.eclipse.swt.SWT.CURSOR_HAND, KromiumSwtCanvas.toSwtCursor(2))
-        assertEquals(org.eclipse.swt.SWT.CURSOR_IBEAM, KromiumSwtCanvas.toSwtCursor(3)) // I-beam for inputs
-        assertEquals(org.eclipse.swt.SWT.CURSOR_WAIT, KromiumSwtCanvas.toSwtCursor(4))
-        assertEquals(org.eclipse.swt.SWT.CURSOR_IBEAM, KromiumSwtCanvas.toSwtCursor(30)) // Vertical text
-        assertEquals(org.eclipse.swt.SWT.CURSOR_HAND, KromiumSwtCanvas.toSwtCursor(39)) // Grab
+        assertEquals(org.eclipse.swt.SWT.CURSOR_ARROW, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.DEFAULT_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_CROSS, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.CROSSHAIR_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_IBEAM, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.TEXT_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_WAIT, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.WAIT_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_SIZENESW, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.SW_RESIZE_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_SIZENESW, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.NE_RESIZE_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_SIZENWSE, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.SE_RESIZE_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_SIZENWSE, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.NW_RESIZE_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_SIZENS, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.N_RESIZE_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_SIZENS, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.S_RESIZE_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_SIZEWE, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.W_RESIZE_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_SIZEWE, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.E_RESIZE_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_HAND, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.HAND_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_SIZEALL, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.MOVE_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_ARROW, KromiumSwtCanvas.toSwtCursor(java.awt.Cursor.CUSTOM_CURSOR))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_ARROW, KromiumSwtCanvas.toSwtCursor(30))
+        assertEquals(org.eclipse.swt.SWT.CURSOR_ARROW, KromiumSwtCanvas.toSwtCursor(999))
     }
 
     @Test
@@ -92,11 +106,15 @@ class KromiumSwtCanvasTest {
         val textCursor = java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.TEXT_CURSOR)
         val defaultCursor = java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.DEFAULT_CURSOR)
         val handCursor = java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR)
+        val waitCursor = java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR)
+        val moveCursor = java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR)
 
-        assertEquals(defaultCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(0))
-        assertEquals(handCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(2))
-        assertEquals(textCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(3)) // I-beam
-        assertEquals(textCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(30))
+        assertEquals(defaultCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.DEFAULT_CURSOR))
+        assertEquals(handCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.HAND_CURSOR))
+        assertEquals(textCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.TEXT_CURSOR))
+        assertEquals(waitCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.WAIT_CURSOR))
+        assertEquals(moveCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(java.awt.Cursor.MOVE_CURSOR))
+        assertEquals(defaultCursor, org.cef.browser.CefBrowserOsr.mapCefCursorToAwt(30))
     }
 }
 

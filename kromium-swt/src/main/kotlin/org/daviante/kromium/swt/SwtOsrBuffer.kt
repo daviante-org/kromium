@@ -34,6 +34,10 @@ class SwtOsrBuffer : JcefOsrComponent {
     var isPopupVisible: Boolean = false
         private set
 
+    @Volatile
+    var lastCursorType: Int? = null
+        private set
+
     override fun onPaint(buffer: ByteBuffer, width: Int, height: Int, isPopup: Boolean) {
         this.lastBuffer = buffer
         this.lastWidth = width
@@ -47,5 +51,9 @@ class SwtOsrBuffer : JcefOsrComponent {
 
     override fun setPopupVisible(visible: Boolean) {
         this.isPopupVisible = visible
+    }
+
+    override fun onCursorChange(cursorType: Int) {
+        this.lastCursorType = cursorType
     }
 }

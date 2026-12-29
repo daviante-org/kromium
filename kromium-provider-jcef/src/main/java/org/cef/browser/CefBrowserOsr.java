@@ -429,27 +429,31 @@ public class CefBrowserOsr extends CefBrowser_N implements CefRenderHandler {
     private void updateAwtCursor(Component comp, int cursorType) {
         Cursor c = mapCefCursorToAwt(cursorType);
         if (javax.swing.SwingUtilities.isEventDispatchThread()) {
-            comp.setCursor(c);
+            if (comp.getCursor() != c) {
+                comp.setCursor(c);
+            }
         } else {
-            javax.swing.SwingUtilities.invokeLater(() -> comp.setCursor(c));
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                if (comp.getCursor() != c) {
+                    comp.setCursor(c);
+                }
+            });
         }
     }
 
+    /**
+     * Resolves the predefined {@link Cursor} for a cursor type supplied by JCEF's
+     * {@code onCursorChange} callback.
+     *
+     * <p>Note: JCEF's native and remote bridges already translate Chromium's
+     * {@code cef_cursor_type_t} enum into {@link Cursor} predefined constants ({@code 0..13})
+     * before invoking {@code onCursorChange}.</p>
+     */
     public static Cursor mapCefCursorToAwt(int cursorType) {
-        int awtType = switch (cursorType) {
-            case 0 -> Cursor.DEFAULT_CURSOR;
-            case 1, 31 -> Cursor.CROSSHAIR_CURSOR;
-            case 2, 33, 37, 38, 39, 40 -> Cursor.HAND_CURSOR;
-            case 3, 30 -> Cursor.TEXT_CURSOR; // I-beam cursor for text inputs / vertical text
-            case 4, 34 -> Cursor.WAIT_CURSOR;
-            case 6, 13, 15, 18, 21, 28 -> Cursor.E_RESIZE_CURSOR;
-            case 7, 10, 14, 19, 22, 25 -> Cursor.N_RESIZE_CURSOR;
-            case 8, 12, 16, 23, 27 -> Cursor.NE_RESIZE_CURSOR;
-            case 9, 11, 17, 24, 26 -> Cursor.NW_RESIZE_CURSOR;
-            case 20, 29 -> Cursor.MOVE_CURSOR;
-            default -> Cursor.DEFAULT_CURSOR;
-        };
-        return Cursor.getPredefinedCursor(awtType);
+        if (cursorType >= Cursor.DEFAULT_CURSOR && cursorType <= Cursor.MOVE_CURSOR) {
+            return Cursor.getPredefinedCursor(cursorType);
+        }
+        return Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR);
     }
 
     @Override

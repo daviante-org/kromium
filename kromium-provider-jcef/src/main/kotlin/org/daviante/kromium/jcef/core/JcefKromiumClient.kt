@@ -131,6 +131,9 @@ class JcefKromiumClient internal constructor(
     @Volatile override var permissionListener: KromiumPermissionListener? = config.permissionListener
     @Volatile override var consoleMessageListener: KromiumConsoleMessageListener? = config.consoleMessageListener
 
+    private val focusAdapter = JcefFocusAdapter()
+    @Volatile private var focusHandlerAttached = false
+
     internal val requestContext: CefRequestContext
 
     init {
@@ -156,7 +159,13 @@ class JcefKromiumClient internal constructor(
         cefClient.addContextMenuHandler(JcefContextMenuAdapter(this, config))
         cefClient.addPermissionHandler(JcefPermissionAdapter(this, config))
         cefClient.addLoadHandler(JcefLoadAdapter(this, config))
-        cefClient.addFocusHandler(JcefFocusAdapter())
+        if (config.framework == KromiumUiFramework.SWING ||
+            config.framework == KromiumUiFramework.AWT ||
+            config.framework == KromiumUiFramework.COMPOSE
+        ) {
+            cefClient.addFocusHandler(focusAdapter)
+            focusHandlerAttached = true
+        }
         cefClient.addKeyboardHandler(JcefKeyboardAdapter())
     }
 
@@ -172,6 +181,20 @@ class JcefKromiumClient internal constructor(
         }
         if (rendering == CefRendering.OFFSCREEN && effectiveFramework == null) {
             throw KromiumException.FrameworkRequired()
+        }
+        // JCEF's CefClient.onSetFocus cancels focus (returns true) whenever a CefFocusHandler is
+        // attached and browser.getUIComponent() is null (which is true for non-AWT OSR toolkits
+        // like SWT, JavaFX, and HEADLESS). Attach JcefFocusAdapter only for AWT-backed browsers.
+        val usesAwtComponent = rendering != CefRendering.OFFSCREEN ||
+            effectiveFramework == KromiumUiFramework.SWING ||
+            effectiveFramework == KromiumUiFramework.AWT ||
+            effectiveFramework == KromiumUiFramework.COMPOSE
+        if (usesAwtComponent && !focusHandlerAttached) {
+            cefClient.addFocusHandler(focusAdapter)
+            focusHandlerAttached = true
+        } else if (!usesAwtComponent && focusHandlerAttached) {
+            cefClient.removeFocusHandler()
+            focusHandlerAttached = false
         }
         val cefBrowser: CefBrowser = if (rendering == CefRendering.OFFSCREEN) {
             CefBrowserOsr(
